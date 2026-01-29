@@ -135,6 +135,7 @@
       )
       ERR-INVALID-INPUT-PARAMETERS
     )
+
     (map-set quantum-technology-database { quantum-tech-id: new-technology-id } {
       technology-owner-address: tx-sender,
       technology-commercial-title: technology-title,
@@ -198,41 +199,7 @@
       ERR-INVALID-INPUT-PARAMETERS
     )
 
-    (map-set quantum-technology-database { quantum-tech-id: new-technology-id } {
-      technology-owner-address: tx-sender,
-      technology-commercial-title: technology-title,
-      technology-detailed-summary: technology-summary,
-      base-licensing-cost: licensing-fee,
-      ongoing-royalty-percentage: royalty-rate,
-      licensing-availability-status: true,
-      technology-registration-block: stacks-block-height,
-    })
-
-    (map-set technology-ownership-database {
-      owner-address: tx-sender,
-      technology-reference: new-technology-id,
-    } { ownership-confirmed: true }
-    )
-
-    (var-set next-quantum-technology-identifier (+ new-technology-id u1))
-    (var-set registered-quantum-technologies-counter
-      (+ (var-get registered-quantum-technologies-counter) u1)
-    )
-
-    (print {
-      marketplace-event: "quantum-technology-registered",
-      technology-id: new-technology-id,
-      owner-address: tx-sender,
-      technology-title: technology-title,
-      licensing-cost: licensing-fee,
-      royalty-rate: royalty-rate,
-    })
-
-    (ok new-technology-id)
-  )
-)
-
-(map-set quantum-technology-database { quantum-tech-id: technology-id }
+    (map-set quantum-technology-database { quantum-tech-id: technology-id }
       (merge technology-record {
         base-licensing-cost: updated-licensing-fee,
         ongoing-royalty-percentage: updated-royalty-rate,
@@ -323,3 +290,72 @@
     false
   )
 )
+
+(define-read-only (retrieve-user-technology-access-details
+    (user-address principal)
+    (technology-identifier uint)
+  )
+  (map-get? technology-access-database {
+    authorized-user-address: user-address,
+    technology-reference: technology-identifier,
+  })
+)
+
+(define-read-only (verify-user-technology-access-authorization
+    (user-address principal)
+    (technology-identifier uint)
+  )
+  (match (map-get? technology-access-database {
+    authorized-user-address: user-address,
+    technology-reference: technology-identifier,
+  })
+    access-data (match (map-get? licensing-contract-database { licensing-contract-id: (get linked-licensing-contract access-data) })
+      contract-data (and
+        (get contract-operational-status contract-data)
+        (<= stacks-block-height (get contract-termination-block contract-data))
+      )
+      false
+    )
+    false
+  )
+)
+
+(define-read-only (retrieve-marketplace-operational-metrics)
+  {
+    registered-technologies-total: (var-get registered-quantum-technologies-counter),
+    active-contracts-total: (var-get active-licensing-contracts-counter),
+    marketplace-commission-rate: (var-get marketplace-commission-percentage),
+    marketplace-operational-status: (var-get quantum-marketplace-operational),
+    current-blockchain-block: stacks-block-height,
+  }
+)
+
+;; Administrative control and configuration functions
+
+(define-public (configure-marketplace-commission-rate (new-commission-rate uint))
+  (begin
+    (asserts! (is-eq tx-sender contract-administrator) ERR-UNAUTHORIZED-OPERATION)
+    (asserts! (<= new-commission-rate maximum-marketplace-commission)
+      ERR-INVALID-INPUT-PARAMETERS
+    )
+    (var-set marketplace-commission-percentage new-commission-rate)
+    (print {
+      marketplace-event: "commission-rate-configured",
+      updated-rate: new-commission-rate,
+    })
+    (ok true)
+  )
+)
+
+(define-public (toggle-marketplace-operational-status)
+  (begin
+    (asserts! (is-eq tx-sender contract-administrator) ERR-UNAUTHORIZED-OPERATION)
+    (var-set quantum-marketplace-operational
+      (not (var-get quantum-marketplace-operational))
+    )
+    (print {
+      marketplace-event: "operational-status-toggled",
+      operational-status: (var-get quantum-marketplace-operational),
+    })
+    (ok (var-get quantum-marketplace-operational))
+  )
