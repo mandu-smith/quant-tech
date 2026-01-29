@@ -359,3 +359,4 @@
     })
     (ok (var-get quantum-marketplace-operational))
   )
+)
