@@ -36,3 +36,48 @@
 (define-data-var next-quantum-technology-identifier uint u1)
 (define-data-var next-licensing-contract-identifier uint u1)
 (define-data-var next-royalty-transaction-identifier uint u1)
+
+;; Core marketplace data storage structures
+
+;; Quantum technology intellectual property registry
+(define-map quantum-technology-database
+  { quantum-tech-id: uint }
+  {
+    technology-owner-address: principal,
+    technology-commercial-title: (string-ascii 100),
+    technology-detailed-summary: (string-ascii 500),
+    base-licensing-cost: uint,
+    ongoing-royalty-percentage: uint,
+    licensing-availability-status: bool,
+    technology-registration-block: uint,
+  }
+)
+
+;; Licensing contract management registry
+(define-map licensing-contract-database
+  { licensing-contract-id: uint }
+  {
+    licensed-technology-reference: uint,
+    technology-licensee-address: principal,
+    technology-licensor-address: principal,
+    contract-activation-block: uint,
+    contract-termination-block: uint,
+    total-licensing-payment: uint,
+    negotiated-royalty-percentage: uint,
+    contract-operational-status: bool,
+    contract-creation-block: uint,
+  }
+)
+
+;; Royalty payment transaction registry
+(define-map royalty-transaction-database
+  { royalty-transaction-id: uint }
+  {
+    source-licensing-contract: uint,
+    payment-sender-address: principal,
+    payment-receiver-address: principal,
+    transaction-total-amount: uint,
+    transaction-processing-block: uint,
+    related-technology-reference: uint,
+  }
+)
