@@ -197,3 +197,83 @@
     (asserts! (<= updated-royalty-rate maximum-royalty-percentage)
       ERR-INVALID-INPUT-PARAMETERS
     )
+
+    (map-set quantum-technology-database { quantum-tech-id: new-technology-id } {
+      technology-owner-address: tx-sender,
+      technology-commercial-title: technology-title,
+      technology-detailed-summary: technology-summary,
+      base-licensing-cost: licensing-fee,
+      ongoing-royalty-percentage: royalty-rate,
+      licensing-availability-status: true,
+      technology-registration-block: stacks-block-height,
+    })
+
+    (map-set technology-ownership-database {
+      owner-address: tx-sender,
+      technology-reference: new-technology-id,
+    } { ownership-confirmed: true }
+    )
+
+    (var-set next-quantum-technology-identifier (+ new-technology-id u1))
+    (var-set registered-quantum-technologies-counter
+      (+ (var-get registered-quantum-technologies-counter) u1)
+    )
+
+    (print {
+      marketplace-event: "quantum-technology-registered",
+      technology-id: new-technology-id,
+      owner-address: tx-sender,
+      technology-title: technology-title,
+      licensing-cost: licensing-fee,
+      royalty-rate: royalty-rate,
+    })
+
+    (ok new-technology-id)
+  )
+)
+
+(map-set quantum-technology-database { quantum-tech-id: technology-id }
+      (merge technology-record {
+        base-licensing-cost: updated-licensing-fee,
+        ongoing-royalty-percentage: updated-royalty-rate,
+        licensing-availability-status: availability-toggle,
+      })
+    )
+
+    (print {
+      marketplace-event: "technology-terms-modified",
+      technology-id: technology-id,
+      modifier-address: tx-sender,
+      new-licensing-fee: updated-licensing-fee,
+      new-royalty-rate: updated-royalty-rate,
+      availability-status: availability-toggle,
+    })
+
+    (ok true)
+  )
+)
+
+(define-public (revoke-licensing-contract (target-contract-id uint))
+  (let ((contract-record (unwrap!
+      (map-get? licensing-contract-database { licensing-contract-id: target-contract-id })
+      ERR-QUANTUM-IP-NOT-FOUND
+    )))
+    (asserts! (var-get quantum-marketplace-operational)
+      ERR-UNAUTHORIZED-OPERATION
+    )
+    (asserts! (> target-contract-id minimum-positive-amount)
+      ERR-INVALID-INPUT-PARAMETERS
+    )
+    (asserts! (< target-contract-id (var-get next-licensing-contract-identifier))
+      ERR-QUANTUM-IP-NOT-FOUND
+    )
+    (asserts!
+      (or
+        (is-eq tx-sender (get technology-licensor-address contract-record))
+        (is-eq tx-sender (get technology-licensee-address contract-record))
+      )
+      ERR-UNAUTHORIZED-OPERATION
+    )
+    (asserts! (get contract-operational-status contract-record)
+      ERR-LICENSE-CONTRACT-INACTIVE
+    )
